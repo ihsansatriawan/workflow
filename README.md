@@ -61,6 +61,10 @@ Setelah selesai:
 | 3. Konfigurasi | `docs/agents/issue-tracker.md` dan `docs/agents/domain.md` |
 | 4. Aturan | `AGENTS.md`, `CLAUDE.md`, `docs/workflow/`, dan patch pada 3 skill |
 
+Semua aturan ada di `AGENTS.md`. `CLAUDE.md` cukup berisi `@AGENTS.md`, sehingga
+Claude Code, Codex, dan Pi memakai aturan yang sama. Jika kamu sudah punya
+`CLAUDE.md`, isinya dipertahankan dan baris `@AGENTS.md` ditambahkan di atasnya.
+
 Script aman dijalankan ulang. Skill dan konfigurasi yang sudah ada tidak ditimpa.
 Script tidak melakukan commit, push, atau memanggil model.
 

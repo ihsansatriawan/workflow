@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lean workflow installer v0.1 (all-in-one). Run from the project root.
+# Lean workflow installer v0.2 (all-in-one). Run from the project root.
 # Tahap 1-3 (bash): git init, skill (Matt Pocock, Emil Kowalski, antislop), docs/agents.
 # Tahap 4 (Node)  : aturan orchestration dan patch skill, dengan backup.
 set -euo pipefail
@@ -81,17 +81,16 @@ bootstrap() {
   emil="$(missing_of "$EMIL_SKILLS")"
   slop="$(missing_of "$SLOP_SKILLS")"
 
-  local do_tracker=0 do_domain=0 do_refs=0 entry=""
+  local do_tracker=0 do_domain=0 do_refs=0
   [ -s docs/agents/issue-tracker.md ] || do_tracker=1
   [ -s docs/agents/domain.md ] || do_domain=1
   if ! has_refs CLAUDE.md && ! has_refs AGENTS.md; then
     do_refs=1
-    if [ -f CLAUDE.md ]; then entry=CLAUDE.md
-    elif [ -f AGENTS.md ]; then entry=AGENTS.md
-    else entry=CLAUDE.md; fi
-    if [ -f "$entry" ] && grep -q '^## Agent skills' "$entry"; then
-      stop "$entry sudah punya bagian '## Agent skills' yang tidak lengkap. Lengkapi lewat /setup-matt-pocock-skills."
-    fi
+    for p in CLAUDE.md AGENTS.md; do
+      if [ -f "$p" ] && grep -q '^## Agent skills' "$p"; then
+        stop "$p sudah punya bagian '## Agent skills' yang tidak lengkap. Lengkapi lewat /setup-matt-pocock-skills."
+      fi
+    done
   fi
 
   # Tracker lama selalu menang. Ganti lewat /setup-matt-pocock-skills.
@@ -120,7 +119,7 @@ bootstrap() {
   [ -z "$slop" ] || echo "  SKILL   (antislop) $slop"
   [ $do_tracker -eq 0 ] || echo "  CREATE  docs/agents/issue-tracker.md ($TRACKER)"
   [ $do_domain -eq 0 ] || echo "  CREATE  docs/agents/domain.md"
-  [ $do_refs -eq 0 ] || echo "  WRITE   $entry (bagian Agent skills)"
+  [ $do_refs -eq 0 ] || echo "  WRITE   AGENTS.md (bagian Agent skills)"
 
   if [ "$DRY" = 1 ] || [ "$MODE" = check ]; then
     echo "Tidak ada file yang ditulis. Tahap 4 (aturan dan patch skill) baru bisa divalidasi setelah tahap 1-3 terpasang."
@@ -157,6 +156,7 @@ bootstrap() {
   [ $do_domain -eq 0 ] || cp "$seed/domain.md" docs/agents/domain.md
 
   if [ $do_refs -eq 1 ]; then
+    # Teks ini harus sama dengan generatedSetup di tahap 4.
     local summary
     case "$TRACKER" in
       github) summary="Issues and specs live in this repo's GitHub Issues." ;;
@@ -165,13 +165,13 @@ bootstrap() {
       *) summary="Issues and specs follow the configured tracker." ;;
     esac
     {
-      if [ -s "$entry" ]; then
-        [ -z "$(tail -c1 "$entry")" ] || echo
+      if [ -s AGENTS.md ]; then
+        [ -z "$(tail -c1 AGENTS.md)" ] || echo
         echo
       fi
       printf '## Agent skills\n\n### Issue tracker\n\n%s See `docs/agents/issue-tracker.md`.\n\n' "$summary"
       printf '### Domain docs\n\nDomain docs layout and consumer rules. See `docs/agents/domain.md`.\n'
-    } >> "$entry"
+    } >> AGENTS.md
   fi
   echo "Tahap 1-3 selesai."
 }
@@ -187,7 +187,6 @@ report() {
       echo "PERINGATAN: $id tidak ada di pi --list-models. Atur provider atau login Pi dahulu."
     fi
   done
-  [ -f CLAUDE.md ] || echo "Catatan: CLAUDE.md tidak ada, aturan hanya ditulis di AGENTS.md. Pastikan agent kamu membaca AGENTS.md."
   echo
   echo "Langkah berikutnya:"
   if git rev-parse --verify -q HEAD >/dev/null; then
@@ -205,7 +204,7 @@ run_node() {
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const {spawnSync} = require('node:child_process');
 const argv = process.argv.slice(2);
-const help = `Lean workflow v0.1 — satu script. Jalankan dari root project.
+const help = `Lean workflow v0.2 — satu script. Jalankan dari root project.
   bash install-workflow.sh                  siapkan semuanya, aman diulang
   bash install-workflow.sh --tracker NAMA   github, gitlab atau local. Tanpa ini: ditanya atau dideteksi
   bash install-workflow.sh --dry-run        tampilkan rencana, tanpa menulis
@@ -279,9 +278,6 @@ Only when your system prompt or task brief explicitly assigns the LEAN_PI_DELEGA
 Otherwise coordinate the user's work. Keep ordinary discussion lightweight. For /grill-with-docs, /to-spec, /to-tickets or /implement-spec read docs/workflow/orchestration.md. Each is user-invoked. Require approval of the full spec before publishing, then approval of the ticket breakdown before publishing it. Do not start implementation implicitly.
 
 For all hands-on work use fresh Pi processes per docs/workflow/routing.md and docs/workflow/execution.md, including repo exploration, edits, testing and git operations. Read docs/workflow/review.md for review and completion, and docs/workflow/recovery.md only on failure. Keep existing repository rules and use the configured issue tracker.`,
-'CLAUDE.md':`## Lean Pi workflow
-
-Read the Lean Pi workflow section of the root AGENTS.md before project work. Apply its role check first. Keep this file's project configuration and conventions.`,
 'orchestration.md':`# Orchestration
 
 The main agent owns conversation, reasoning, design, planning, routing, acceptance and decisions about findings. A LEAN_PI_DELEGATE is always a leaf, even when it reads repository instructions. Never route back to the orchestrator role from a leaf.
@@ -431,6 +427,17 @@ const upstreamHashes={
     "6627077c32cf51773b86fbde374f3affe669b9bf18d8af3d9bbe945117cd5870"
   ]
 };
+// CLAUDE.md hanya mengimpor AGENTS.md. Dua teks berikut buatan versi sebelumnya
+// di CLAUDE.md dan dipindahkan atau dihapus bila isinya masih persis sama.
+const oldPointer=blockStart+`
+## Lean Pi workflow
+
+Read the Lean Pi workflow section of the root AGENTS.md before project work. Apply its role check first. Keep this file's project configuration and conventions.
+`+blockEnd+'\n';
+const generatedSetup=["Issues and specs live in this repo's GitHub Issues.","Issues and specs live in this repo's GitLab Issues.",
+  'Issues and specs live as local markdown files under `.scratch/`.','Issues and specs follow the configured tracker.'].map(summary=>
+  '## Agent skills\n\n### Issue tracker\n\n'+summary+' See `docs/agents/issue-tracker.md`.\n\n'+
+  '### Domain docs\n\nDomain docs layout and consumer rules. See `docs/agents/domain.md`.\n');
 // Versi lama buatan installer ini yang boleh diperbarui otomatis.
 const previousDocs={'execution.md':["71d12c5f93118ea4332cd54285ac738a1575da92d3d91260994b1db96d677e3d"]};
 const lf = s=>s.replace(/\r\n/g,'\n');
@@ -465,6 +472,30 @@ function merge(rel,old) {
   const eol=nl(content);
   return content+(content?(content.endsWith('\n')?'':eol)+eol:'')+want.replace(/\n/g,eol)+eol;
 }
+const hasRefs = s=>!!s?.includes('docs/agents/issue-tracker.md') && s.includes('docs/agents/domain.md');
+function cut(s,part) {
+  const at=s.indexOf(part);
+  if(at<0) return s;
+  const before=s.slice(0,at).replace(/\n+$/,'\n'), after=s.slice(at+part.length).replace(/^\n+/,'');
+  return before.trim()?before+(after?'\n'+after:''):after;
+}
+function entryFiles(agents,claude) {
+  let a=lf(agents??''), c=lf(claude??'');
+  if(c.includes('<!-- lean-pi:') || c.includes(blockEnd)) {
+    must(c.includes(oldPointer) && c.split(blockStart).length===2 && c.split(blockEnd).length===2,
+         'Blok terkelola berubah atau duplikat: CLAUDE.md. Tinjau manual.');
+    c=cut(c,oldPointer);
+  }
+  const setup=generatedSetup.find(x=>c.includes(x));
+  if(setup && (hasRefs(a) || !/^## Agent skills/m.test(a))) {
+    if(!hasRefs(a)) a=a.includes(blockStart) ? a.replace(blockStart,()=>setup+'\n'+blockStart)
+      : a+(a?(a.endsWith('\n')?'':'\n')+'\n':'')+setup;
+    c=cut(c,setup);
+  }
+  if(!/^@(?:\.\/)?AGENTS\.md[ \t]*$/m.test(c)) c='@AGENTS.md\n'+(c.trim()?'\n'+c.replace(/^\n+/,''):'');
+  const same=(old,next)=>old!==null && lf(old)===next ? old : next.replace(/\n/g,nl(old));
+  return [merge('AGENTS.md',same(agents,a)),same(claude,c)];
+}
 const plans=[];
 function propose(rel,old,value) {
   if(old===value) return;
@@ -485,14 +516,13 @@ function prepare(){
   for(const name of ['grill-with-docs','grilling','domain-modeling','to-spec','to-tickets','implement-spec','tdd','code-review'])
     skills[name]=findSkills(name);
   const entry=read('AGENTS.md'), claude=read('CLAUDE.md');
-  must([entry,claude].some(s=>s?.includes('docs/agents/issue-tracker.md') && s.includes('docs/agents/domain.md')),
+  must([entry,claude].some(hasRefs),
        'Referensi setup tidak ditemukan di AGENTS.md atau CLAUDE.md. Periksa /setup-matt-pocock-skills.');
-  propose('AGENTS.md',entry,merge('AGENTS.md',entry));
-  if(claude!==null) {
-    propose('CLAUDE.md',claude,merge('CLAUDE.md',claude));
-  }
+  const [nextEntry,nextClaude]=entryFiles(entry,claude);
+  propose('AGENTS.md',entry,nextEntry);
+  propose('CLAUDE.md',claude,nextClaude);
   for(const [name,content] of Object.entries(policy)) {
-    if(['AGENTS.md','CLAUDE.md'].includes(name)) continue;
+    if(name==='AGENTS.md') continue;
     const rel='docs/workflow/'+name, old=read(rel);
     const want=blockStart+'\n'+content+'\n'+blockEnd+'\n';
     const outdated=old!==null && !!previousDocs[name]?.includes(hash(lf(old)));
