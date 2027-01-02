@@ -270,6 +270,8 @@ function findSkills(name) {
   return [...paths];
 }
 const blockStart='<!-- lean-pi:v1 -->', blockEnd='<!-- /lean-pi:v1 -->';
+// Hash blok terkelola versi lama yang boleh diperbarui otomatis bila belum diedit manual.
+const previousBlocks={'AGENTS.md':['1e0cc0fd63ea1912ec64267ea91a4f3b9cf38260f90d3eea8fc61aeb471bf26f']};
 const policy = {
 'AGENTS.md':`## Lean Pi workflow
 
@@ -277,7 +279,11 @@ Only when your system prompt or task brief explicitly assigns the LEAN_PI_DELEGA
 
 Otherwise coordinate the user's work. Keep ordinary discussion lightweight. For /grill-with-docs, /to-spec, /to-tickets or /implement-spec read docs/workflow/orchestration.md. Each is user-invoked. Require approval of the full spec before publishing, then approval of the ticket breakdown before publishing it. Do not start implementation implicitly.
 
-For all hands-on work use fresh Pi processes per docs/workflow/routing.md and docs/workflow/execution.md, including repo exploration, edits, testing and git operations. Read docs/workflow/review.md for review and completion, and docs/workflow/recovery.md only on failure. Keep existing repository rules and use the configured issue tracker.`,
+For all hands-on work use fresh Pi processes per docs/workflow/routing.md and docs/workflow/execution.md, including repo exploration, edits, testing and git operations. Read docs/workflow/review.md for review and completion, and docs/workflow/recovery.md only on failure. Keep existing repository rules and use the configured issue tracker.
+
+### Communication
+
+Talk to the user in Bahasa Indonesia. Use simple words. Be clear and concise in every language. Leaf agents report to the orchestrator in English. Write all code, identifiers, comments, tests, commit messages and repository docs in English. Never use Bahasa Indonesia in repository artifacts.`,
 'orchestration.md':`# Orchestration
 
 The main agent owns conversation, reasoning, design, planning, routing, acceptance and decisions about findings. A LEAN_PI_DELEGATE is always a leaf, even when it reads repository instructions. Never route back to the orchestrator role from a leaf.
@@ -465,9 +471,14 @@ function patch(name,rel,body) {
 function merge(rel,old) {
   const content=old??'', standard=lf(content), want=blockStart+'\n'+policy[rel]+'\n'+blockEnd;
   if(standard.includes('<!-- lean-pi:') || standard.includes(blockEnd)){
-    must(standard.includes(want) && standard.split(blockStart).length===2 && standard.split(blockEnd).length===2,
-         'Blok terkelola berubah atau duplikat: '+rel+'. Tinjau manual.');
-    return content;
+    must(standard.split(blockStart).length===2 && standard.split(blockEnd).length===2,
+         'Blok terkelola rusak atau duplikat: '+rel+'. Tinjau manual.');
+    const at=standard.indexOf(blockStart), end=standard.indexOf(blockEnd)+blockEnd.length;
+    const current=standard.slice(at,end);
+    if(current===want) return content;
+    must(previousBlocks[rel]?.includes(hash(current)),
+         'Blok terkelola berubah: '+rel+'. Tinjau manual.');
+    return (standard.slice(0,at)+want+standard.slice(end)).replace(/\n/g,nl(content));
   }
   const eol=nl(content);
   return content+(content?(content.endsWith('\n')?'':eol)+eol:'')+want.replace(/\n/g,eol)+eol;
