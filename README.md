@@ -1,8 +1,9 @@
 # Lean Pi Workflow
 
 Satu script untuk menyiapkan workflow AI coding di sebuah project. Agent utama
-(misalnya Claude Code) fokus berdiskusi, merancang, dan mengambil keputusan.
-Pengerjaan teknisnya didelegasikan ke proses [Pi](https://pi.dev) yang terpisah.
+(misalnya agent di T3 Code) fokus berdiskusi, merancang, dan mengambil keputusan.
+Pengerjaan teknisnya didelegasikan ke child task [Pi](https://pi.dev) lewat
+T3 Code `delegate_task`.
 
 ## Cara kerja
 
@@ -16,17 +17,27 @@ flowchart TD
     W --> C[(Kode, test, git)]
 ```
 
-Setiap tugas memakai proses Pi baru. Worker dan Reviewer tidak boleh membuat
-agent lain.
+Setiap tugas memakai child task Pi baru lewat T3 Code `delegate_task` dengan
+provider `pi`. Sebelum delegasi pertama, agent utama memanggil
+`orchestrator_capabilities` untuk resolve ID model dan effort. Agent utama tidak
+pernah memanggil Pi CLI langsung atau memakai native subagent sebagai pengganti.
+Worker dan Reviewer tidak boleh membuat agent lain.
 
 ## Prasyarat
 
 - Node.js 18+ dan `npx`
 - Git
-- Pi CLI, dengan akses ke `deepseek-v4.1-flash-1214` dan `kimi-k3.2-flash`
+- Pi CLI (`pi`), dengan akses ke DeepSeek V4.1 Flash 1214 dan Kimi K3.2 Flash
+- T3 Code untuk menjalankan agent utama, dengan provider instance `pi` aktif dan
+tool `orchestrator_capabilities` serta `delegate_task`
 - `gh` atau `glab` yang sudah login, hanya jika memakai issue tracker GitHub atau GitLab
 
-Cek ketersediaan model dengan `pi --list-models`.
+Installer memakai Pi CLI untuk cek versi dan katalog model (`pi --list-models`).
+Saat workflow berjalan, agent utama butuh T3 Code untuk mendelegasikan tugas.
+Model terverifikasi di provider `pi`: Worker
+`openrouter/deepseek/deepseek-v4.1-flash-1214`, Reviewer
+`openrouter/moonshotai/kimi-k3.2-flash`. Cek ulang di katalog
+`orchestrator_capabilities` sebelum delegasi.
 
 ## Instalasi
 
@@ -62,10 +73,14 @@ Setelah selesai:
 | 4. Aturan | `AGENTS.md`, `CLAUDE.md`, `docs/workflow/`, dan patch pada 3 skill |
 
 Semua aturan ada di `AGENTS.md`. `CLAUDE.md` cukup berisi `@AGENTS.md`, sehingga
-Claude Code, Codex, dan Pi memakai aturan yang sama. Jika kamu sudah punya
-`CLAUDE.md`, isinya dipertahankan dan baris `@AGENTS.md` ditambahkan di atasnya.
+Claude Code, Codex, dan Pi di dalam T3 Code memakai aturan yang sama. Jika kamu
+sudah punya `CLAUDE.md`, isinya dipertahankan dan baris `@AGENTS.md` ditambahkan
+di atasnya.
 
 Script aman dijalankan ulang. Skill dan konfigurasi yang sudah ada tidak ditimpa.
+Aturan lama yang terpasang (blok `lean-pi:v1` di `AGENTS.md` dan docs workflow,
+serta patch skill `lean-pi:patched-v1`) dimigrasikan otomatis jika belum diedit
+manual; jika sudah diedit manual, installer berhenti dan meminta tinjau manual.
 Script tidak melakukan commit, push, atau memanggil model.
 
 ### Sumber skill
@@ -108,7 +123,8 @@ Agent berhenti di setiap langkah sampai kamu memintanya lanjut.
 
 ### Skill untuk Worker
 
-Worker hanya menerima skill yang dipilihkan agent utama:
+Worker hanya menerima skill yang dipilihkan agent utama. Skill diteruskan
+sebagai path absolut `SKILL.md` di brief, tanpa flag skill Pi CLI:
 
 | Tiket | Skill |
 | --- | --- |
@@ -135,6 +151,9 @@ Backup disimpan di `.git/lean-pi-backups`.
 
 - **Aturan berupa instruksi, bukan pengaman teknis.** Approval dan larangan push
   bergantung pada kepatuhan agent.
+- **Butuh T3 Code dengan provider `pi` aktif.** Tanpa tool `delegate_task` dan
+  `orchestrator_capabilities`, workflow tidak bisa mendelegasikan tugas. Jangan
+  fallback ke Pi CLI langsung atau native subagent.
 - **Kode dikirim ke provider model** yang dipakai Pi. Pertimbangkan ini untuk repo
   yang bersifat rahasia.
 - **Baru diuji di macOS.** Alur dengan GitHub atau GitLab belum diuji sampai selesai.
