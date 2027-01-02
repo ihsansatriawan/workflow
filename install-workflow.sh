@@ -10,7 +10,7 @@ SKILLS_REF="558baad362af1352fb24c7998d758ba15ed8d581"
 # Skill UI dan copy. Dikunci supaya isinya sama dengan yang sudah diperiksa.
 EMIL_REF="3ee2f065beba5b627beba0217d79d17b9c2a8423"
 SLOP_REF="52d3fb00f8a7b66d34e0fdafd381920914e59c41"
-SKILLS="setup-matt-pocock-skills grill-with-docs grilling domain-modeling to-spec to-tickets implement-spec tdd code-review codebase-design"
+SKILLS="setup-matt-pocock-skills grill-with-docs grilling domain-modeling to-spec to-tickets implement-spec tdd code-review codebase-design triage diagnosing-bugs pr"
 EMIL_SKILLS="animate-expo animation-vocabulary apple-design ask-emil ask-sonner break-ui choreograph emil-design-eng fix-layout-shift gestures improve-animations learn-taste mobile-native pick-ui-library prototype ui-research write-swift"
 SLOP_SKILLS="antislop antislop-code antislop-copywriting antislop-human antislop-layoutmobile antislop-pixel antislop-ui"
 AGENTS="claude-code codex pi"
@@ -72,7 +72,7 @@ bootstrap() {
   else
     do_git=1
   fi
-  for p in AGENTS.md CLAUDE.md docs docs/agents docs/workflow docs/agents/issue-tracker.md docs/agents/domain.md; do
+  for p in AGENTS.md CLAUDE.md docs docs/agents docs/workflow docs/agents/issue-tracker.md docs/agents/domain.md docs/agents/triage-labels.md; do
     [ ! -L "$p" ] || stop "$p adalah symlink. Installer hanya menulis ke file asli."
   done
 
@@ -81,9 +81,10 @@ bootstrap() {
   emil="$(missing_of "$EMIL_SKILLS")"
   slop="$(missing_of "$SLOP_SKILLS")"
 
-  local do_tracker=0 do_domain=0 do_refs=0
+  local do_tracker=0 do_domain=0 do_triage=0 do_refs=0
   [ -s docs/agents/issue-tracker.md ] || do_tracker=1
   [ -s docs/agents/domain.md ] || do_domain=1
+  [ -s docs/agents/triage-labels.md ] || do_triage=1
   if ! has_refs CLAUDE.md && ! has_refs AGENTS.md; then
     do_refs=1
     for p in CLAUDE.md AGENTS.md; do
@@ -107,7 +108,7 @@ bootstrap() {
     fi
   fi
 
-  if [ $((do_git + do_tracker + do_domain + do_refs)) -eq 0 ] && [ -z "$missing$emil$slop" ]; then
+  if [ $((do_git + do_tracker + do_domain + do_triage + do_refs)) -eq 0 ] && [ -z "$missing$emil$slop" ]; then
     echo "Tahap 1-3: sudah siap."
     return 0
   fi
@@ -119,6 +120,7 @@ bootstrap() {
   [ -z "$slop" ] || echo "  SKILL   (antislop) $slop"
   [ $do_tracker -eq 0 ] || echo "  CREATE  docs/agents/issue-tracker.md ($TRACKER)"
   [ $do_domain -eq 0 ] || echo "  CREATE  docs/agents/domain.md"
+  [ $do_triage -eq 0 ] || echo "  CREATE  docs/agents/triage-labels.md"
   [ $do_refs -eq 0 ] || echo "  WRITE   AGENTS.md (bagian Agent skills)"
 
   if [ "$DRY" = 1 ] || [ "$MODE" = check ]; then
@@ -154,6 +156,10 @@ bootstrap() {
     cp "$seed/issue-tracker-$TRACKER.md" docs/agents/issue-tracker.md
   fi
   [ $do_domain -eq 0 ] || cp "$seed/domain.md" docs/agents/domain.md
+  if [ $do_triage -eq 1 ]; then
+    [ -s "$seed/triage-labels.md" ] || stop "Template tidak ditemukan: $seed/triage-labels.md"
+    cp "$seed/triage-labels.md" docs/agents/triage-labels.md
+  fi
 
   if [ $do_refs -eq 1 ]; then
     # Teks ini harus sama dengan generatedSetup di tahap 4.
@@ -170,6 +176,7 @@ bootstrap() {
         echo
       fi
       printf '## Agent skills\n\n### Issue tracker\n\n%s See `docs/agents/issue-tracker.md`.\n\n' "$summary"
+      printf '### Triage labels\n\nThe five canonical triage roles use the default label names. See `docs/agents/triage-labels.md`.\n\n'
       printf '### Domain docs\n\nDomain docs layout and consumer rules. See `docs/agents/domain.md`.\n'
     } >> AGENTS.md
   fi
@@ -443,6 +450,7 @@ Read the Lean Pi workflow section of the root AGENTS.md before project work. App
 const generatedSetup=["Issues and specs live in this repo's GitHub Issues.","Issues and specs live in this repo's GitLab Issues.",
   'Issues and specs live as local markdown files under `.scratch/`.','Issues and specs follow the configured tracker.'].map(summary=>
   '## Agent skills\n\n### Issue tracker\n\n'+summary+' See `docs/agents/issue-tracker.md`.\n\n'+
+  '### Triage labels\n\nThe five canonical triage roles use the default label names. See `docs/agents/triage-labels.md`.\n\n'+
   '### Domain docs\n\nDomain docs layout and consumer rules. See `docs/agents/domain.md`.\n');
 // Versi lama buatan installer ini yang boleh diperbarui otomatis.
 const previousDocs={'execution.md':["71d12c5f93118ea4332cd54285ac738a1575da92d3d91260994b1db96d677e3d"]};
@@ -503,6 +511,10 @@ function entryFiles(agents,claude) {
       : a+(a?(a.endsWith('\n')?'':'\n')+'\n':'')+setup;
     c=cut(c,setup);
   }
+  if(hasRefs(a) && /^## Agent skills/m.test(a) && !/^### Triage labels/m.test(a)){
+    must(a.split('### Domain docs').length===2, 'Bagian Domain docs hilang atau ganda: AGENTS.md. Tinjau manual.');
+    a=a.replace('### Domain docs',()=>'### Triage labels\n\nThe five canonical triage roles use the default label names. See `docs/agents/triage-labels.md`.\n\n### Domain docs');
+  }
   if(!/^@(?:\.\/)?AGENTS\.md[ \t]*$/m.test(c)) c='@AGENTS.md\n'+(c.trim()?'\n'+c.replace(/^\n+/,''):'');
   const same=(old,next)=>old!==null && lf(old)===next ? old : next.replace(/\n/g,nl(old));
   return [merge('AGENTS.md',same(agents,a)),same(claude,c)];
@@ -519,7 +531,7 @@ function prepare(){
   }
   console.log('Pi CLI:', ver.split('\n')[0]);
   if(!/--thinking[^\n]*\bmax\b/.test(cli)) console.warn('Catatan: pastikan versi Pi dan provider mendukung --thinking max sebelum delegasi.');
-  for(const name of ['issue-tracker','domain']) {
+  for(const name of ['issue-tracker','domain','triage-labels']) {
     const rel='docs/agents/'+name+'.md';
     must(read(rel)?.trim(),rel+' belum ada atau kosong. Jalankan /setup-matt-pocock-skills dahulu.');
   }

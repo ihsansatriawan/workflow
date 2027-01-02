@@ -57,8 +57,8 @@ Setelah selesai:
 | Tahap | Hasil |
 | --- | --- |
 | 1. Git | `git init`, jika folder belum menjadi repo |
-| 2. Skill | 34 skill di `.claude/skills` dan `.agents/skills` |
-| 3. Konfigurasi | `docs/agents/issue-tracker.md` dan `docs/agents/domain.md` |
+| 2. Skill | 37 skill di `.claude/skills` dan `.agents/skills` |
+| 3. Konfigurasi | `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md`, dan `docs/agents/domain.md` |
 | 4. Aturan | `AGENTS.md`, `CLAUDE.md`, `docs/workflow/`, dan patch pada 3 skill |
 
 Semua aturan ada di `AGENTS.md`. `CLAUDE.md` cukup berisi `@AGENTS.md`, sehingga
@@ -72,7 +72,7 @@ Script tidak melakukan commit, push, atau memanggil model.
 
 | Sumber | Jumlah | Kegunaan |
 | --- | --- | --- |
-| [mattpocock/skills](https://github.com/mattpocock/skills) | 10 | Spec, tiket, implementasi, TDD, review |
+| [mattpocock/skills](https://github.com/mattpocock/skills) | 13 | Spec, tiket, implementasi, TDD, review, triage, diagnosa bug, PR |
 | [emilkowalski/skills](https://github.com/emilkowalski/skills) | 17 | Desain UI dan animasi |
 | [miqdadbadjuber/anti-slop](https://github.com/miqdadbadjuber/anti-slop) | 7 | Mencegah UI dan copy yang generik |
 
